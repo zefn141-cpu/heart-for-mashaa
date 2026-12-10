@@ -33,24 +33,24 @@
     background: radial-gradient(circle, rgba(50,120,255,0.12) 0%, transparent 70%);
     animation: pulse 3s ease-in-out infinite;
     pointer-events: none;
-    will-change: transform, opacity;
   }
   @keyframes pulse {
-    0%, 100% { transform: scale(1) translateZ(0); opacity: 0.6; }
-    50% { transform: scale(1.15) translateZ(0); opacity: 1; }
+    0%, 100% { transform: scale(1); opacity: 0.6; }
+    50% { transform: scale(1.15); opacity: 1; }
   }
+  /* Чёрная дыра в центре */
   .black-hole {
     position: fixed;
     z-index: 2;
     border-radius: 50%;
     pointer-events: none;
     background: radial-gradient(circle, #000 0%, rgba(20,40,120,0.3) 40%, transparent 70%);
+    box-shadow: 0 0 30px rgba(80,140,255,0.3), 0 0 60px rgba(50,100,255,0.1);
     animation: bh-pulse 2s ease-in-out infinite;
-    will-change: transform;
   }
   @keyframes bh-pulse {
-    0%, 100% { transform: scale(1) translateZ(0); }
-    50% { transform: scale(1.1) translateZ(0); }
+    0%, 100% { transform: scale(1); opacity: 0.8; }
+    50% { transform: scale(1.1); opacity: 1; }
   }
   .phrase {
     position: fixed;
@@ -62,23 +62,21 @@
     -webkit-background-clip: text;
     -webkit-text-fill-color: transparent;
     background-clip: text;
+    filter: drop-shadow(0 0 6px rgba(100,180,255,0.8)) drop-shadow(0 0 14px rgba(80,140,255,0.4));
     opacity: 0;
     pointer-events: none;
     white-space: nowrap;
-    will-change: transform, opacity;
-    backface-visibility: hidden;
   }
   .phrase.show {
-    opacity: 1;
     animation: float 3s ease-in-out infinite;
   }
   @keyframes float {
-    0%, 100% { transform: translateY(0) translateZ(0); }
-    50% { transform: translateY(-3px) translateZ(0); }
+    0%, 100% { transform: scale(1) translateY(0); }
+    50% { transform: scale(1) translateY(-3px); }
   }
   .phrase.fade {
     opacity: 0;
-    transform: scale(0.2) translateY(10px) translateZ(0);
+    transform: scale(0.2) translateY(10px);
     transition: opacity 1.5s ease-in, transform 1.5s ease-in;
     animation: none;
   }
@@ -89,27 +87,25 @@
 <div class="heart-glow" id="glow"></div>
 <div class="black-hole" id="bh"></div>
 <script>
-// ====== НАСТРОЙКИ (оптимизированы под телефон) ======
+// ====== НАСТРОЙКИ ======
 const PHRASE_DELAY = 80;
-const PHRASES_ON_EDGE = 35;
-const PHRASES_ON_EDGE2 = 25;
-const SPARKLE_COUNT = 30;       // было 60
-const TRAIL_COUNT = 12;         // было 25
-const TRAIL_LENGTH = 10;        // было 14
-const STAR_COUNT = 40;          // было 80
-const COMET_INTERVAL = 6000;    // было 4000
-const SPIRAL_TURNS = 2;         // было 2.5
-const SPIRAL_DURATION = 800;    // было 900
-const BH_RADIUS = 25;
-const TRAIL_POINTS_MAX = 20;    // было 30
-const DPR_MAX = 1.5;            // было 2
+const PHRASES_ON_EDGE = 40;
+const PHRASES_ON_EDGE2 = 30;
+const SPARKLE_COUNT = 60;
+const TRAIL_COUNT = 25;
+const TRAIL_LENGTH = 14;
+const STAR_COUNT = 80;
+const COMET_INTERVAL = 4000;
+const SPIRAL_TURNS = 2.5;    // оборотов спирали
+const SPIRAL_DURATION = 900;  // мс на пролёт спирали
+const BH_RADIUS = 30;         // радиус чёрной дыры
 
 const canvas = document.getElementById('canvas');
-const ctx = canvas.getContext('2d', { alpha: false }); // оптимизация: без прозрачности
+const ctx = canvas.getContext('2d');
 let W, H, dpr;
 
 function resize() {
-  dpr = Math.min(window.devicePixelRatio || 1, DPR_MAX);
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
   W = window.innerWidth;
   H = window.innerHeight;
   canvas.width = W * dpr;
@@ -121,6 +117,7 @@ function resize() {
   glow.style.height = size + 'px';
   glow.style.left = (W/2 - size/2) + 'px';
   glow.style.top = (H/2 - size/2 - 10) + 'px';
+  // Чёрная дыра
   const bh = document.getElementById('bh');
   const bs = BH_RADIUS * 2;
   bh.style.width = bs + 'px';
@@ -128,11 +125,7 @@ function resize() {
   bh.style.left = (W/2 - BH_RADIUS) + 'px';
   bh.style.top = (H/2 - 10 - BH_RADIUS) + 'px';
 }
-let resizeTimer;
-window.addEventListener('resize', () => {
-  clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(resize, 200); // троттлинг
-}, { passive: true });
+window.addEventListener('resize', resize);
 resize();
 
 // ====== КРИВАЯ СЕРДЦА ======
@@ -142,20 +135,22 @@ function heartPoint(t) {
   return { x, y };
 }
 
-// ====== ЗВЁЗДЫ (без shadowBlur) ======
+// ====== ЗВЁЗДЫ ======
 class Star {
   constructor() {
     this.x = Math.random() * W;
     this.y = Math.random() * H;
-    this.size = 0.3 + Math.random() * 1;
-    this.alpha = 0.2 + Math.random() * 0.4;
-    this.twinkleSpeed = 0.01 + Math.random() * 0.02;
+    this.size = 0.3 + Math.random() * 1.2;
+    this.alpha = 0.2 + Math.random() * 0.5;
+    this.twinkleSpeed = 0.01 + Math.random() * 0.03;
     this.phase = Math.random() * Math.PI * 2;
   }
   draw(time) {
     const a = this.alpha * (0.5 + 0.5 * Math.sin(time * this.twinkleSpeed + this.phase));
-    ctx.fillStyle = `rgba(180,210,255,${a})`;
-    ctx.fillRect(this.x, this.y, this.size, this.size); // fillRect быстрее arc
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(180, 210, 255, ${a})`;
+    ctx.fill();
   }
 }
 const stars = Array.from({length: STAR_COUNT}, () => new Star());
@@ -166,51 +161,54 @@ class Comet {
   constructor() {
     this.x = Math.random() * W * 0.8;
     this.y = -20;
-    this.vx = 2 + Math.random() * 2;
-    this.vy = 1 + Math.random() * 1.5;
+    this.vx = 2 + Math.random() * 3;
+    this.vy = 1 + Math.random() * 2;
     this.life = 1;
     this.trail = [];
-    this.length = 15;
+    this.length = 20 + Math.random() * 20;
   }
   update() {
     this.trail.push({x: this.x, y: this.y});
     if (this.trail.length > this.length) this.trail.shift();
     this.x += this.vx;
     this.y += this.vy;
-    this.life -= 0.006;
+    this.life -= 0.008;
   }
   draw() {
-    ctx.lineCap = 'round';
     for (let i = 1; i < this.trail.length; i++) {
-      const a = (i / this.trail.length) * this.life * 0.6;
+      const a = (i / this.trail.length) * this.life * 0.7;
       ctx.beginPath();
       ctx.moveTo(this.trail[i-1].x, this.trail[i-1].y);
       ctx.lineTo(this.trail[i].x, this.trail[i].y);
-      ctx.strokeStyle = `hsla(220,80%,75%,${a})`;
-      ctx.lineWidth = (i / this.trail.length) * 2;
+      ctx.strokeStyle = `hsla(220, 80%, 75%, ${a})`;
+      ctx.lineWidth = (i / this.trail.length) * 2.5;
+      ctx.lineCap = 'round';
       ctx.stroke();
     }
     ctx.beginPath();
-    ctx.arc(this.x, this.y, 1.5, 0, 6.283);
-    ctx.fillStyle = `rgba(200,230,255,${this.life})`;
+    ctx.arc(this.x, this.y, 2, 0, Math.PI * 2);
+    ctx.fillStyle = `rgba(200, 230, 255, ${this.life})`;
+    ctx.shadowColor = 'rgba(150, 200, 255, 0.8)';
+    ctx.shadowBlur = 10;
     ctx.fill();
+    ctx.shadowBlur = 0;
   }
 }
 setInterval(() => { comets.push(new Comet()); }, COMET_INTERVAL);
 
-// ====== ИСКРЫ (без shadowBlur — используем градиент) ======
+// ====== ИСКРЫ ======
 class Spark {
   constructor() { this.reset(true); }
   reset(init) {
     this.x = Math.random() * W;
     this.y = init ? Math.random() * H : H + 10;
     this.vx = (Math.random() - 0.5) * 0.3;
-    this.vy = -(0.2 + Math.random() * 0.5);
-    this.size = 0.8 + Math.random() * 1.5;
+    this.vy = -(0.2 + Math.random() * 0.6);
+    this.size = 0.8 + Math.random() * 2;
     this.life = 1;
-    this.decay = 0.003 + Math.random() * 0.004;
-    this.hue = 200 + Math.random() * 50;
-    this.twinkle = Math.random() * 6.283;
+    this.decay = 0.002 + Math.random() * 0.004;
+    this.hue = 200 + Math.random() * 60;
+    this.twinkle = Math.random() * Math.PI * 2;
   }
   update() {
     this.x += this.vx;
@@ -221,11 +219,13 @@ class Spark {
   }
   draw() {
     const a = this.life * (0.4 + 0.6 * Math.abs(Math.sin(this.twinkle)));
-    if (a < 0.05) return;
     ctx.beginPath();
-    ctx.arc(this.x, this.y, this.size, 0, 6.283);
-    ctx.fillStyle = `hsla(${this.hue},100%,75%,${a})`;
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${this.hue}, 100%, 75%, ${a})`;
+    ctx.shadowColor = `hsla(${this.hue}, 100%, 60%, ${a})`;
+    ctx.shadowBlur = 8;
     ctx.fill();
+    ctx.shadowBlur = 0;
   }
 }
 
@@ -235,12 +235,12 @@ class Trail {
   reset() {
     this.x = Math.random() * W;
     this.y = Math.random() * H;
-    this.angle = Math.random() * 6.283;
-    this.speed = 0.3 + Math.random() * 0.8;
-    this.hue = 210 + Math.random() * 40;
+    this.angle = Math.random() * Math.PI * 2;
+    this.speed = 0.3 + Math.random() * 1;
+    this.hue = 210 + Math.random() * 50;
     this.history = [];
     this.life = 1;
-    this.decay = 0.004 + Math.random() * 0.004;
+    this.decay = 0.003 + Math.random() * 0.004;
   }
   update() {
     this.angle += (Math.random() - 0.5) * 0.1;
@@ -252,45 +252,52 @@ class Trail {
     if (this.life <= 0 || this.x < -20 || this.x > W+20 || this.y < -20 || this.y > H+20) this.reset();
   }
   draw() {
-    if (this.history.length < 2) return;
-    ctx.lineCap = 'round';
     for (let i = 1; i < this.history.length; i++) {
-      const a = (i / this.history.length) * this.life * 0.35;
-      if (a < 0.03) continue;
+      const a = (i / this.history.length) * this.life * 0.4;
       ctx.beginPath();
       ctx.moveTo(this.history[i-1].x, this.history[i-1].y);
       ctx.lineTo(this.history[i].x, this.history[i].y);
-      ctx.strokeStyle = `hsla(${this.hue},90%,65%,${a})`;
-      ctx.lineWidth = (i / this.history.length) * 1.5;
+      ctx.strokeStyle = `hsla(${this.hue}, 90%, 65%, ${a})`;
+      ctx.lineWidth = (i / this.history.length) * 2;
+      ctx.lineCap = 'round';
       ctx.stroke();
     }
   }
 }
 
-// ====== СПИРАЛЬНЫЙ ТРЕЙЛ (оптимизирован) ======
+// ====== СПИРАЛЬНЫЙ ТРЕЙЛ (чёрная дыра) ======
 const spiralTrails = [];
 class SpiralTrail {
   constructor(ex, ey) {
     this.ex = ex; this.ey = ey;
     this.cx = W / 2;
     this.cy = H / 2 - 10;
+    this.progress = 0;
     this.duration = SPIRAL_DURATION;
     this.start = performance.now();
-    const angle = Math.random() * 6.283;
-    const dist = Math.max(W, H) * (0.4 + Math.random() * 0.25);
+    // Стартовая точка — случайная, далеко от центра
+    const angle = Math.random() * Math.PI * 2;
+    const dist = Math.max(W, H) * (0.4 + Math.random() * 0.3);
     this.startX = this.cx + Math.cos(angle) * dist;
     this.startY = this.cy + Math.sin(angle) * dist;
+    // Направление закрутки
     this.direction = Math.random() > 0.5 ? 1 : -1;
     this.trailPoints = [];
     this.done = false;
   }
   update(now) {
     const elapsed = now - this.start;
-    const p = Math.min(elapsed / this.duration, 1);
-    if (p >= 1) { this.done = true; return; }
+    this.progress = Math.min(elapsed / this.duration, 1);
 
-    const easedP = 1 - Math.pow(1 - p, 3);
-    const angle = this.direction * easedP * SPIRAL_TURNS * 6.283;
+    if (this.progress >= 1) {
+      this.done = true;
+      return;
+    }
+
+    // Спираль: радиус уменьшается, угол увеличивается
+    const p = this.progress;
+    const easedP = 1 - Math.pow(1 - p, 3); // ease-out
+    const angle = this.direction * easedP * SPIRAL_TURNS * Math.PI * 2;
     const startDist = Math.hypot(this.startX - this.cx, this.startY - this.cy);
     const r = startDist * (1 - easedP) + BH_RADIUS * easedP;
     const baseAngle = Math.atan2(this.startY - this.cy, this.startX - this.cx);
@@ -298,28 +305,34 @@ class SpiralTrail {
     const y = this.cy + Math.sin(baseAngle + angle) * r;
 
     this.trailPoints.push({x, y, alpha: 1});
-    for (let i = 0; i < this.trailPoints.length; i++) this.trailPoints[i].alpha *= 0.88;
-    if (this.trailPoints.length > TRAIL_POINTS_MAX) this.trailPoints.shift();
+    // Затухание старых точек
+    for (const tp of this.trailPoints) tp.alpha *= 0.92;
+    if (this.trailPoints.length > 30) this.trailPoints.shift();
   }
   draw() {
-    if (this.trailPoints.length < 2) return;
-    ctx.lineCap = 'round';
+    // Рисуем хвост
     for (let i = 1; i < this.trailPoints.length; i++) {
       const tp = this.trailPoints[i];
-      if (tp.alpha < 0.05) continue;
+      const prev = this.trailPoints[i-1];
+      const a = tp.alpha * 0.7;
       ctx.beginPath();
-      ctx.moveTo(this.trailPoints[i-1].x, this.trailPoints[i-1].y);
+      ctx.moveTo(prev.x, prev.y);
       ctx.lineTo(tp.x, tp.y);
-      ctx.strokeStyle = `hsla(230,100%,70%,${tp.alpha * 0.6})`;
+      ctx.strokeStyle = `hsla(230, 100%, 70%, ${a})`;
       ctx.lineWidth = 1.5 * tp.alpha;
+      ctx.lineCap = 'round';
       ctx.stroke();
     }
+    // Голова
     const last = this.trailPoints[this.trailPoints.length - 1];
-    if (last && last.alpha > 0.1) {
+    if (last) {
       ctx.beginPath();
-      ctx.arc(last.x, last.y, 2, 0, 6.283);
-      ctx.fillStyle = `rgba(180,220,255,${last.alpha})`;
+      ctx.arc(last.x, last.y, 2.5, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(180, 220, 255, ${last.alpha})`;
+      ctx.shadowColor = 'rgba(100, 180, 255, 0.9)';
+      ctx.shadowBlur = 12;
       ctx.fill();
+      ctx.shadowBlur = 0;
     }
   }
 }
@@ -330,14 +343,15 @@ function buildPhrases() {
   const cy = H / 2 - 10;
   const baseScale = Math.min(W, H) * 0.028;
   const phrases = [];
+
   for (let i = 0; i < PHRASES_ON_EDGE; i++) {
-    const t = (i / PHRASES_ON_EDGE) * 6.283;
+    const t = (i / PHRASES_ON_EDGE) * Math.PI * 2;
     const p = heartPoint(t);
     phrases.push({ x: cx + p.x * baseScale, y: cy + p.y * baseScale });
   }
   const scale2 = baseScale * 0.82;
   for (let i = 0; i < PHRASES_ON_EDGE2; i++) {
-    const t = (i / PHRASES_ON_EDGE2) * 6.283 + 0.12;
+    const t = (i / PHRASES_ON_EDGE2) * Math.PI * 2 + 0.12;
     const p = heartPoint(t);
     phrases.push({ x: cx + p.x * scale2, y: cy + p.y * scale2 });
   }
@@ -366,11 +380,14 @@ function showHeart() {
     el.textContent = 'I love you';
     el.style.left = x + 'px';
     el.style.top = y + 'px';
+    el.style.transformOrigin = 'center';
     el.style.animationDelay = (Math.random() * 2) + 's';
     document.body.appendChild(el);
 
+    // Запускаем спиральный трейл
     spiralTrails.push(new SpiralTrail(x, y));
 
+    // Фраза появляется после пролёта спирали
     setTimeout(() => {
       el.style.transition = 'opacity 0.4s ease-out';
       el.classList.add('show');
@@ -387,17 +404,11 @@ showHeart();
 const sparks = Array.from({length: SPARKLE_COUNT}, () => new Spark());
 const trails = Array.from({length: TRAIL_COUNT}, () => new Trail());
 
-// ====== ЦИКЛ с дельта-таймом ======
+// ====== ЦИКЛ ======
 let time = 0;
-let lastTime = performance.now();
-
 function animate(now) {
-  const dt = (now - lastTime) / 16.67; // нормализовано к 60fps
-  lastTime = now;
   time++;
-
-  ctx.fillStyle = '#020412';
-  ctx.fillRect(0, 0, W, H);
+  ctx.clearRect(0, 0, W, H);
 
   stars.forEach(s => s.draw(time));
   trails.forEach(t => { t.update(); t.draw(); });
@@ -409,6 +420,7 @@ function animate(now) {
     if (comets[i].life <= 0 || comets[i].x > W + 50) comets.splice(i, 1);
   }
 
+  // Спиральные трейлы
   for (let i = spiralTrails.length - 1; i >= 0; i--) {
     spiralTrails[i].update(now);
     spiralTrails[i].draw();
