@@ -35,7 +35,6 @@ const WORDS = ['я', 'люблю', 'тебя'];
 const rand = (a, b) => a + Math.random() * (b - a);
 const randSign = () => Math.random() < 0.5 ? -1 : 1;
 
-// --- Центр маленького сердечка (рисование) ---
 function heartPath(x, y, size) {
   ctx.beginPath();
   ctx.moveTo(x, y + size * 0.3);
@@ -46,79 +45,81 @@ function heartPath(x, y, size) {
   ctx.closePath();
 }
 
-// --- Частицы-слова, кружащие вокруг центра ---
 const particles = [];
-const PARTICLE_COUNT = 120;
+const PARTICLE_COUNT = 80;
 
 for (let i = 0; i < PARTICLE_COUNT; i++) {
   const angle = rand(0, Math.PI * 2);
-  const radius = rand(60, Math.min(W, H) * 0.42);
+  const radius = rand(90, Math.min(W, H) * 0.44);
   particles.push({
     angle,
     radius,
-    speed: rand(0.002, 0.012) * randSign(),
+    speed: rand(0.003, 0.009) * randSign(),
     word: WORDS[i % WORDS.length],
-    fontSize: rand(10, 22),
-    opacity: rand(0.3, 1),
-    hue: rand(100, 160),          // зелёный спектр
-    light: rand(45, 70),
+    fontSize: rand(18, 34),
+    opacity: rand(0.7, 1),
+    hue: rand(100, 160),
+    light: rand(55, 80),
     trail: []
   });
 }
 
-// --- Следы (трейлы) как на референсе ---
-const TRAIL_LEN = 8;
+const TRAIL_LEN = 6;
 
 let t = 0;
 function draw() {
   t += 0.016;
 
-  // Полупрозрачный чёрный слой = эффект затухания трейлов
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.12)';
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.15)';
   ctx.fillRect(0, 0, W, H);
 
-  // Светящееся маленькое сердечко в центре
-  const pulse = 1 + 0.12 * Math.sin(t * 2);
-  const heartSize = Math.min(W, H) * 0.09 * pulse;
+  // Большое пульсирующее сердечко
+  const pulse = 1 + 0.1 * Math.sin(t * 2);
+  const heartSize = Math.min(W, H) * 0.18 * pulse;
 
   ctx.save();
   ctx.shadowColor = 'hsl(140, 100%, 55%)';
-  ctx.shadowBlur = 40;
+  ctx.shadowBlur = 50;
   ctx.fillStyle = 'hsl(140, 100%, 50%)';
   heartPath(cx, cy - heartSize * 0.5, heartSize);
   ctx.fill();
   ctx.restore();
 
-  // Слова-частицы
+  // Слова
   for (const p of particles) {
     p.angle += p.speed;
 
     const x = cx + Math.cos(p.angle) * p.radius;
-    const y = cy + Math.sin(p.angle) * p.radius * 0.75; // эллипс
+    const y = cy + Math.sin(p.angle) * p.radius * 0.75;
 
-    // Сохраняем след
     p.trail.push({ x, y });
     if (p.trail.length > TRAIL_LEN) p.trail.shift();
 
-    // Рисуем трейл (тонкие светящиеся линии)
     for (let j = 1; j < p.trail.length; j++) {
       const a = j / p.trail.length;
       ctx.beginPath();
       ctx.moveTo(p.trail[j - 1].x, p.trail[j - 1].y);
       ctx.lineTo(p.trail[j].x, p.trail[j].y);
-      ctx.strokeStyle = `hsla(${p.hue}, 100%, ${p.light}%, ${a * 0.35 * p.opacity})`;
+      ctx.strokeStyle = `hsla(${p.hue}, 100%, ${p.light}%, ${a * 0.3 * p.opacity})`;
       ctx.lineWidth = 1;
       ctx.stroke();
     }
 
-    // Само слово
+    // Читаемое слово с обводкой
     ctx.save();
-    ctx.font = `${p.fontSize}px "Segoe UI", Arial, sans-serif`;
+    ctx.font = `bold ${p.fontSize}px "Segoe UI", Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
+
+    // Тёмная обводка для читаемости
+    ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+    ctx.lineWidth = 3;
+    ctx.strokeText(p.word, x, y);
+
+    // Зелёное свечение + текст
     ctx.shadowColor = `hsl(${p.hue}, 100%, 60%)`;
-    ctx.shadowBlur = 8;
-    ctx.fillStyle = `hsla(${p.hue}, 100%, ${p.light + 10}%, ${p.opacity})`;
+    ctx.shadowBlur = 12;
+    ctx.fillStyle = `hsl(${p.hue}, 100%, ${p.light + 15}%)`;
     ctx.fillText(p.word, x, y);
     ctx.restore();
   }
@@ -126,7 +127,6 @@ function draw() {
   requestAnimationFrame(draw);
 }
 
-// Первый кадр — чистый чёрный
 ctx.fillStyle = '#000';
 ctx.fillRect(0, 0, W, H);
 draw();
