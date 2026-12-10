@@ -1,109 +1,178 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="ru">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>I Love You ❤️</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>I Love You 💙</title>
 <style>
   * { margin: 0; padding: 0; box-sizing: border-box; }
-  body {
-    background: #0a0000;
+  html, body {
+    width: 100%; height: 100%;
+    background: radial-gradient(ellipse at center, #0a1128 0%, #020412 100%);
     overflow: hidden;
-    display: flex;
-    justify-content: center;
-    align-items: center;
-    height: 100vh;
-    width: 100vw;
+    touch-action: manipulation;
+    -webkit-user-select: none; user-select: none;
   }
-  canvas { display: block; }
+  #canvas {
+    position: fixed; top: 0; left: 0;
+    width: 100%; height: 100%;
+    z-index: 1;
+  }
+  .phrase {
+    position: fixed;
+    z-index: 2;
+    font-family: 'Segoe UI', Arial, sans-serif;
+    font-size: clamp(18px, 5vw, 28px);
+    font-weight: 600;
+    color: #7ec8ff;
+    text-shadow: 0 0 10px #4a9eff, 0 0 20px #2a7fff, 0 0 30px #1a5fff;
+    opacity: 0;
+    transform: translateY(20px) scale(0.8);
+    transition: opacity 0.8s ease-out, transform 0.8s ease-out;
+    pointer-events: none;
+    white-space: nowrap;
+    letter-spacing: 1px;
+  }
+  .phrase.show {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  .phrase.hide {
+    opacity: 0;
+    transform: translateY(-20px) scale(1.1);
+    transition: opacity 0.6s ease-in, transform 0.6s ease-in;
+  }
 </style>
 </head>
 <body>
-<canvas id="c"></canvas>
+<canvas id="canvas"></canvas>
 <script>
-const canvas = document.getElementById('c');
-const ctx = canvas.getContext('2d');
+// ====== НАСТРОЙКИ ======
+const PHRASE_INTERVAL = 2500; // мс между фразами
+const PHRASE_LIFETIME = 2000; // мс жизни фразы
+const SPARKLE_COUNT = 60;     // количество искорок
+const TRAIL_LENGTH = 15;      // длина трейла
 
-let W, H, cx, cy, scale;
+const canvas = document.getElementById('canvas');
+const ctx = canvas.getContext('2d');
+let W, H, dpr;
 
 function resize() {
-  W = canvas.width = window.innerWidth;
-  H = canvas.height = window.innerHeight;
-  cx = W / 2;
-  cy = H / 2;
-  scale = Math.min(W, H) / 40;
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  W = window.innerWidth;
+  H = window.innerHeight;
+  canvas.width = W * dpr;
+  canvas.height = H * dpr;
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 }
-resize();
 window.addEventListener('resize', resize);
+resize();
 
-function heartPath() {
-  ctx.beginPath();
-  for (let t = 0; t <= Math.PI * 2 + 0.01; t += 0.01) {
-    const x = 16 * Math.pow(Math.sin(t), 3);
-    const y = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
-    const px = cx + x * scale;
-    const py = cy + y * scale;
-    if (t === 0) ctx.moveTo(px, py);
-    else ctx.lineTo(px, py);
+// ====== ИСКРЫ ======
+class Spark {
+  constructor() { this.reset(true); }
+  reset(init) {
+    this.x = Math.random() * W;
+    this.y = init ? Math.random() * H : H + 10;
+    this.vx = (Math.random() - 0.5) * 0.4;
+    this.vy = -(0.3 + Math.random() * 0.8);
+    this.size = 1 + Math.random() * 2.5;
+    this.life = 1;
+    this.decay = 0.002 + Math.random() * 0.004;
+    this.hue = 200 + Math.random() * 40;
+    this.twinkle = Math.random() * Math.PI * 2;
   }
-  ctx.closePath();
+  update() {
+    this.x += this.vx;
+    this.y += this.vy;
+    this.twinkle += 0.1;
+    this.life -= this.decay;
+    if (this.life <= 0 || this.y < -10) this.reset(false);
+  }
+  draw() {
+    const alpha = this.life * (0.5 + 0.5 * Math.sin(this.twinkle));
+    ctx.beginPath();
+    ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+    ctx.fillStyle = `hsla(${this.hue}, 100%, 75%, ${alpha})`;
+    ctx.shadowColor = `hsla(${this.hue}, 100%, 60%, ${alpha})`;
+    ctx.shadowBlur = 8;
+    ctx.fill();
+    ctx.shadowBlur = 0;
+  }
 }
 
-function draw(time) {
-  ctx.clearRect(0, 0, W, H);
-
-  const breathe = 1 + 0.03 * Math.sin(time * 0.002);
-
-  ctx.save();
-  // Масштабирование от центра (дыхание)
-  ctx.translate(cx, cy);
-  ctx.scale(breathe, breathe);
-  ctx.translate(-cx, -cy);
-
-  // Контур сердца + clip
-  heartPath();
-  ctx.clip();
-
-  // Заполнение текстом
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
-  const fontSize = Math.max(10, scale * 0.7);
-  ctx.font = `bold ${fontSize}px Arial, sans-serif`;
-
-  const lineHeight = fontSize * 1.2;
-  const heartHeight = 26 * scale; // примерная высота сердца в px
-  const heartWidth  = 32 * scale;
-
-  let row = 0;
-  for (let y = cy - heartHeight; y <= cy + heartHeight; y += lineHeight) {
-    let text = '';
-    let x = cx - heartWidth;
-    while (x < cx + heartWidth) {
-      const hue = 350 + 10 * Math.sin(row * 0.5 + time * 0.001);
-      const light = 45 + 15 * Math.sin(row * 0.3 + time * 0.003);
-      ctx.fillStyle = `hsl(${hue}, 100%, ${light}%)`;
-      ctx.fillText("I love you", x + fontSize * 2, y);
-      x += fontSize * 7;
-      row++;
+// ====== ТРЕЙЛЫ (частицы с хвостом) ======
+class Trail {
+  constructor() { this.reset(); }
+  reset() {
+    this.x = Math.random() * W;
+    this.y = Math.random() * H;
+    this.angle = Math.random() * Math.PI * 2;
+    this.speed = 0.5 + Math.random() * 1.5;
+    this.hue = 210 + Math.random() * 30;
+    this.history = [];
+    this.life = 1;
+    this.decay = 0.003 + Math.random() * 0.005;
+  }
+  update() {
+    this.angle += (Math.random() - 0.5) * 0.15;
+    this.x += Math.cos(this.angle) * this.speed;
+    this.y += Math.sin(this.angle) * this.speed;
+    this.history.push({ x: this.x, y: this.y });
+    if (this.history.length > TRAIL_LENGTH) this.history.shift();
+    this.life -= this.decay;
+    if (this.life <= 0 || this.x < -20 || this.x > W + 20 || this.y < -20 || this.y > H + 20) this.reset();
+  }
+  draw() {
+    for (let i = 1; i < this.history.length; i++) {
+      const a = (i / this.history.length) * this.life * 0.6;
+      ctx.beginPath();
+      ctx.moveTo(this.history[i-1].x, this.history[i-1].y);
+      ctx.lineTo(this.history[i].x, this.history[i].y);
+      ctx.strokeStyle = `hsla(${this.hue}, 90%, 65%, ${a})`;
+      ctx.lineWidth = (i / this.history.length) * 2;
+      ctx.lineCap = 'round';
+      ctx.stroke();
     }
   }
-
-  ctx.restore();
-
-  // Свечение
-  ctx.globalCompositeOperation = 'screen';
-  ctx.globalAlpha = 0.12 + 0.05 * Math.sin(time * 0.002);
-  ctx.fillStyle = '#ff0000';
-  ctx.beginPath();
-  ctx.arc(cx, cy, scale * 16 * breathe, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.globalAlpha = 1;
-  ctx.globalCompositeOperation = 'source-over';
-
-  requestAnimationFrame(draw);
 }
 
-requestAnimationFrame(draw);
+const sparks = Array.from({length: SPARKLE_COUNT}, () => new Spark());
+const trails = Array.from({length: 25}, () => new Trail());
+
+// ====== ФРАЗЫ ======
+const phrases = [];
+for (let i = 0; i < 50; i++) phrases.push('I love you 💙');
+
+let phraseIndex = 0;
+function showPhrase() {
+  const el = document.createElement('div');
+  el.className = 'phrase';
+  el.textContent = phrases[phraseIndex % phrases.length];
+  phraseIndex++;
+  // Случайная позиция в центральной зоне
+  el.style.left = (10 + Math.random() * 60) + '%';
+  el.style.top = (20 + Math.random() * 50) + '%';
+  document.body.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('show'));
+  setTimeout(() => {
+    el.classList.remove('show');
+    el.classList.add('hide');
+    setTimeout(() => el.remove(), 700);
+  }, PHRASE_LIFETIME);
+}
+
+setInterval(showPhrase, PHRASE_INTERVAL);
+showPhrase();
+
+// ====== ЦИКЛ АНИМАЦИИ ======
+function animate() {
+  ctx.clearRect(0, 0, W, H);
+  trails.forEach(t => { t.update(); t.draw(); });
+  sparks.forEach(s => { s.update(); s.draw(); });
+  requestAnimationFrame(animate);
+}
+animate();
 </script>
 </body>
 </html>   
