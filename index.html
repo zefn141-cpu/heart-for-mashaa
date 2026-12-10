@@ -18,10 +18,10 @@
   }
 
   .heart {
-    font-size: 100px;
+    font-size: 180px;
     color: #ff69b4;
     animation: pulse 1s ease-in-out infinite;
-    text-shadow: 0 0 20px #ff69b4, 0 0 40px #ff1493;
+    text-shadow: 0 0 30px #ff69b4, 0 0 60px #ff1493;
     position: relative;
   }
 
@@ -30,10 +30,10 @@
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-    font-size: 28px;
+    font-size: 48px;
     font-weight: bold;
     color: #fff;
-    text-shadow: 0 0 10px #ff69b4;
+    text-shadow: 0 0 15px #ff69b4;
     animation: glow 1s ease-in-out infinite;
   }
 
@@ -51,9 +51,10 @@
   }
 
   .message {
-    margin-top: 40px;
+    margin-top: 50px;
     color: #ffb6c1;
-    font-size: 20px;
+    font-size: 28px;
+    font-style: italic;
     opacity: 0;
     animation: fadeIn 2s 1.5s forwards;
   }
@@ -62,7 +63,6 @@
     to { opacity: 1; }
   }
 
-  /* Летающие сердечки */
   .float-heart {
     position: fixed;
     color: #ff69b4;
@@ -84,10 +84,9 @@
   <span class="name">Маша</span>
 </div>
 
-<p class="message">С любовью ✦</p>
+<p class="message">люблю тебя зайка ✦</p>
 
 <script>
-  // Летающие сердечки на фоне
   for (let i = 0; i < 15; i++) {
     const h = document.createElement('div');
     h.className = 'float-heart';
