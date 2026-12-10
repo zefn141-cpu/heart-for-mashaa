@@ -18,27 +18,28 @@
     width: 100%; height: 100%;
     z-index: 1;
   }
-  .letter {
+  .phrase {
     position: fixed;
     z-index: 2;
     font-family: 'Segoe UI', Arial, sans-serif;
-    font-size: clamp(14px, 3.5vw, 22px);
-    font-weight: 700;
+    font-size: clamp(10px, 2.2vw, 16px);
+    font-weight: 600;
     color: #7ec8ff;
-    text-shadow: 0 0 8px #4a9eff, 0 0 16px #2a7fff;
+    text-shadow: 0 0 6px #4a9eff, 0 0 12px #2a7fff;
     opacity: 0;
-    transform: scale(0) rotate(-20deg);
-    transition: opacity 0.5s ease-out, transform 0.5s ease-out;
+    transform: scale(0) rotate(-10deg);
+    transition: opacity 0.6s ease-out, transform 0.6s ease-out;
     pointer-events: none;
+    white-space: nowrap;
   }
-  .letter.show {
+  .phrase.show {
     opacity: 1;
     transform: scale(1) rotate(0deg);
   }
-  .letter.fade {
+  .phrase.fade {
     opacity: 0;
-    transform: scale(0.5);
-    transition: opacity 1.2s ease-in, transform 1.2s ease-in;
+    transform: scale(0.3);
+    transition: opacity 1.5s ease-in, transform 1.5s ease-in;
   }
 </style>
 </head>
@@ -46,8 +47,9 @@
 <canvas id="canvas"></canvas>
 <script>
 // ====== НАСТРОЙКИ ======
-const LETTER_DELAY = 120;       // мс между буквами
-const HEART_REPEATS = 3;        // сколько раз повторить "I love you"
+const PHRASE_DELAY = 150;      // мс между фразами
+const LAYERS = 8;              // сколько концентрических слоёв сердца
+const PHRASES_PER_LAYER = 12;  // фраз на каждый слой
 const SPARKLE_COUNT = 50;
 const TRAIL_COUNT = 20;
 const TRAIL_LENGTH = 12;
@@ -69,62 +71,68 @@ resize();
 
 // ====== КРИВАЯ СЕРДЦА ======
 function heartPoint(t) {
-  // t от 0 до 2*PI
   const x = 16 * Math.pow(Math.sin(t), 3);
   const y = -(13 * Math.cos(t) - 5 * Math.cos(2*t) - 2 * Math.cos(3*t) - Math.cos(4*t));
   return { x, y };
 }
 
-// ====== ПОЗИЦИОНИРОВАНИЕ БУКВ ======
-function buildHeartLetters() {
-  const text = "I love you ".repeat(HEART_REPEATS);
-  const chars = text.split('');
+// ====== ГЕНЕРАЦИЯ ПОЗИЦИЙ ВНУТРИ СЕРДЦА ======
+function buildPhrases() {
   const cx = W / 2;
-  const cy = H / 2;
-  const scale = Math.min(W, H) * 0.028; // масштаб сердца
+  const cy = H / 2 - 10;
+  const baseScale = Math.min(W, H) * 0.028;
+  const phrases = [];
 
-  const letters = [];
-  for (let i = 0; i < chars.length; i++) {
-    const t = (i / chars.length) * Math.PI * 2;
-    const p = heartPoint(t);
-    const x = cx + p.x * scale;
-    const y = cy + p.y * scale;
-    letters.push({ char: chars[i], x, y });
+  for (let layer = 0; layer < LAYERS; layer++) {
+    const scale = baseScale * (1 - layer / (LAYERS + 1));
+    const count = PHRASES_PER_LAYER - layer;
+    const offset = (layer * 0.3);
+
+    for (let i = 0; i < count; i++) {
+      const t = (i / count) * Math.PI * 2 + offset;
+      const p = heartPoint(t);
+      const x = cx + p.x * scale;
+      const y = cy + p.y * scale;
+      // небольшой рандом чтобы не было идеально ровных рядов
+      const jx = (Math.random() - 0.5) * 8;
+      const jy = (Math.random() - 0.5) * 8;
+      phrases.push({ x: x + jx, y: y + jy, layer });
+    }
   }
-  return letters;
+  // сортируем от центра наружу
+  phrases.sort((a, b) => a.layer - b.layer);
+  return phrases;
 }
 
+// ====== ПОЯВЛЕНИЕ СЕРДЦА ======
 function showHeart() {
-  const letters = buildHeartLetters();
+  const phrases = buildPhrases();
   let i = 0;
 
-  function nextLetter() {
-    if (i >= letters.length) {
-      // после полной отрисовки — плавное исчезновение
+  function nextPhrase() {
+    if (i >= phrases.length) {
       setTimeout(() => {
-        document.querySelectorAll('.letter').forEach(el => el.classList.add('fade'));
+        document.querySelectorAll('.phrase').forEach(el => el.classList.add('fade'));
         setTimeout(() => {
-          document.querySelectorAll('.letter').forEach(el => el.remove());
-          showHeart(); // повтор
-        }, 1500);
-      }, 2000);
+          document.querySelectorAll('.phrase').forEach(el => el.remove());
+          showHeart();
+        }, 1800);
+      }, 2500);
       return;
     }
-    const { char, x, y } = letters[i];
-    if (char !== ' ') {
-      const el = document.createElement('div');
-      el.className = 'letter';
-      el.textContent = char;
-      el.style.left = x + 'px';
-      el.style.top = y + 'px';
-      el.style.transformOrigin = 'center';
-      document.body.appendChild(el);
-      requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
-    }
+    const { x, y } = phrases[i];
+    const el = document.createElement('div');
+    el.className = 'phrase';
+    el.textContent = 'I love you';
+    el.style.left = x + 'px';
+    el.style.top = y + 'px';
+    el.style.transformOrigin = 'center';
+    document.body.appendChild(el);
+    requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('show')));
     i++;
-    setTimeout(nextLetter, LETTER_DELAY);
+    setTimeout(nextPhrase, PHRASE_DELAY);
   }
-  nextLetter();
+  nextPhrase();
 }
 showHeart();
 
@@ -200,7 +208,6 @@ class Trail {
 const sparks = Array.from({length: SPARKLE_COUNT}, () => new Spark());
 const trails = Array.from({length: TRAIL_COUNT}, () => new Trail());
 
-// ====== ЦИКЛ ======
 function animate() {
   ctx.clearRect(0, 0, W, H);
   trails.forEach(t => { t.update(); t.draw(); });
